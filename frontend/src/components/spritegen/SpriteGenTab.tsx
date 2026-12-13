@@ -44,6 +44,23 @@ export function SpriteGenTab() {
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setRunning(false);
+    setJobId(null);
+    setFramesData(null);
+    setGodotExport(null);
+    setLogs([]);
+    setRuns([]);
+    setCuration({ running: false, url: null, port: null });
+    setStatusMsg(null);
+  }, [activeProjectId]);
+
+  useEffect(() => () => {
+    abortRef.current?.abort();
+  }, []);
+
+  useEffect(() => {
     if (activeProject) {
       setPixelUnfake(activeProject.style === 'pixel_art');
       setCharacterId(activeProject.id.replace(/[^a-zA-Z0-9_-]/g, '_'));

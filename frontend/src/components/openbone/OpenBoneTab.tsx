@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Bone,
   Download,
@@ -34,6 +34,14 @@ export function OpenBoneTab() {
   const [renderPreview, setRenderPreview] = useState<OpenBoneRenderResponse | null>(null);
   const [exportResult, setExportResult] = useState<GodotExportResponse | null>(null);
   const partsInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    setRenderPreview(null);
+    setExportResult(null);
+    setStatusMsg(null);
+    setErrorMsg(null);
+    setBusyAction(null);
+  }, [activeProjectId]);
 
   const runAction = async (label: string, fn: () => Promise<void>) => {
     if (!activeProjectId || busyAction) return;

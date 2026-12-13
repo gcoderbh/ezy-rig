@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Bot,
   CheckCircle2,
@@ -43,6 +43,20 @@ export function OrchestratorTab() {
   const [streaming, setStreaming] = useState(false);
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setSessionId(null);
+    setSelectedRefs([]);
+    setMessages([]);
+    setStreaming(false);
+    setActiveJobId(null);
+  }, [activeProjectId]);
+
+  useEffect(() => () => {
+    abortRef.current?.abort();
+  }, []);
 
   const toggleRef = (relPath: string) => {
     setSelectedRefs((prev) =>
@@ -128,7 +142,9 @@ export function OrchestratorTab() {
                 : -1;
               if (idx >= 0) {
                 const next = [...existing];
-                next[idx] = { ...next[idx], ...item };
+                const preservedTool =
+                  !item.tool || item.tool === 'tool' ? next[idx].tool : item.tool;
+                next[idx] = { ...next[idx], ...item, tool: preservedTool };
                 return { ...m, tools: next };
               }
               return { ...m, tools: [...existing, item] };
