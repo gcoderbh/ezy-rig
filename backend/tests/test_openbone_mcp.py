@@ -106,11 +106,43 @@ def test_sanitize_tool_paths_blocks_escape(tmp_path: Path) -> None:
     assert cleaned["nested"]["output"] == expected_out
 
     # Escapes via traversal or external absolute path must raise ValueError
-    for key in ("path", "out", "file", "image", "src", "output", "input"):
+    for key in (
+        "path",
+        "out",
+        "file",
+        "image",
+        "src",
+        "output",
+        "input",
+        "saveTrack",
+        "atlas",
+        "images",
+        "other",
+    ):
         with pytest.raises(ValueError):
             sanitize_tool_paths({key: "../../etc/passwd"}, proj_dir)
         with pytest.raises(ValueError):
             sanitize_tool_paths({key: "/etc/passwd"}, proj_dir)
+
+    # Extra OpenBone path keys and document (file path vs inline JSON)
+    extra = sanitize_tool_paths(
+        {
+            "saveTrack": "openbone/track.json",
+            "atlas": "exports/hero.atlas",
+            "document": "openbone/character.obone",
+        },
+        proj_dir,
+    )
+    assert extra["saveTrack"] == str((proj_dir / "openbone" / "track.json").resolve())
+    assert extra["atlas"] == str((proj_dir / "exports" / "hero.atlas").resolve())
+    assert extra["document"] == str((proj_dir / "openbone" / "character.obone").resolve())
+
+    inline_doc = '  {"version": 1, "skeleton": {}}'
+    assert sanitize_tool_paths({"document": inline_doc}, proj_dir)["document"] == inline_doc
+    with pytest.raises(ValueError):
+        sanitize_tool_paths({"document": "../../etc/passwd"}, proj_dir)
+    with pytest.raises(ValueError):
+        sanitize_tool_paths({"document": "/etc/passwd"}, proj_dir)
 
     # Nested list/dict escape must also be blocked
     with pytest.raises(ValueError):
@@ -189,12 +221,32 @@ class _FakeOpenBoneClient:
                                     {"name": "hair", "parent": "torso"},
                                 ],
                                 "ik": ["left_leg_ik"],
-                                "parts": [{"slot": "head"}, {"slot": "torso"}],
+                                "parts": [
+                                    {"slot": "slot_0", "name": "head"},
+                                    {"slot": "slot_1", "name": "torso"},
+                                ],
                             }
                         ),
                     }
                 ]
             }
+
+        if name == "auto_weights":
+            expected = {"slot_0": "head", "slot_1": "torso"}
+            slot_id = args.get("slot")
+            if slot_id in expected and args.get("attachment") != expected[slot_id]:
+                return {
+                    "isError": True,
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": (
+                                f"Attachment {args.get('attachment')!r} not found on {slot_id}"
+                            ),
+                        }
+                    ],
+                }
+            return {"content": [{"type": "text", "text": json.dumps({"ok": True})}]}
 
         if name == "render_frame":
             return {
@@ -279,6 +331,8 @@ def test_openbone_power_endpoints(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     assert "auto_rig" in called_names
     assert "trace_mesh" in called_names
     assert "auto_weights" in called_names
+    weight_calls = [args for name, args in _FakeOpenBoneClient.calls if name == "auto_weights"]
+    assert any(c["slot"] == "slot_1" and c["attachment"] == "torso" for c in weight_calls)
     assert "add_physics_constraint" in called_names
     assert called_names[-1] == "save_project"
 

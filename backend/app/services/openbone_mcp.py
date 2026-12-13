@@ -10,7 +10,21 @@ from typing import Any
 from app.config import Settings, get_settings
 from app.security import assert_within, safe_resolve
 
-PATH_ARG_KEYS = frozenset({"path", "out", "file", "image", "src", "output", "input"})
+PATH_ARG_KEYS = frozenset(
+    {
+        "path",
+        "out",
+        "file",
+        "image",
+        "src",
+        "output",
+        "input",
+        "saveTrack",
+        "atlas",
+        "images",
+        "other",
+    }
+)
 _PROJECT_TOOLS = frozenset(
     {
         "new_project",
@@ -58,6 +72,8 @@ def _sanitize_node(value: Any, project_dir: Path) -> Any:
         cleaned: dict[str, Any] = {}
         for key, item in value.items():
             if key in PATH_ARG_KEYS and isinstance(item, str):
+                cleaned[key] = _sanitize_path_value(item, project_dir)
+            elif key == "document" and isinstance(item, str) and not item.lstrip().startswith("{"):
                 cleaned[key] = _sanitize_path_value(item, project_dir)
             else:
                 cleaned[key] = _sanitize_node(item, project_dir)

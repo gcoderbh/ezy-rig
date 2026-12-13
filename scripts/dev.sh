@@ -28,7 +28,7 @@ if [ -d "${ROOT_DIR}/engines/open-bone" ]; then
   echo "==> [2/3] Starting OpenBone Editor on http://127.0.0.1:5174 ..."
   (
     cd "${ROOT_DIR}/engines/open-bone"
-    exec env PORT=5174 pnpm --filter @openbone/editor dev -- --host 127.0.0.1 --port 5174
+    exec env PORT=5174 pnpm --filter @openbone/editor dev --host 127.0.0.1 --port 5174
   ) &
   PIDS+=("$!")
 else

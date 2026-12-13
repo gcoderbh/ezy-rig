@@ -237,12 +237,18 @@ async def openbone_autorig(
 
             bones: list[str] = []
             slots: list[str] = list(payload.slots or [])
+            part_attachments: dict[str, str] = {}
             if isinstance(rig_data, dict):
                 bones = [
                     str(b["name"])
                     for b in rig_data.get("bones") or []
                     if isinstance(b, dict) and b.get("name")
                 ]
+                for p in rig_data.get("parts") or []:
+                    if isinstance(p, dict) and p.get("slot"):
+                        sid = str(p["slot"])
+                        if p.get("name"):
+                            part_attachments[sid] = str(p["name"])
                 if not slots:
                     slots = [
                         str(p["slot"])
@@ -252,13 +258,13 @@ async def openbone_autorig(
 
             if not payload.dry_run:
                 if payload.trace_mesh:
-                    for slot_name in slots:
+                    for slot_id in slots:
                         _check_tool(
                             "trace_mesh",
                             await client.call_tool(
                                 "trace_mesh",
                                 {
-                                    "slot": slot_name,
+                                    "slot": slot_id,
                                     "maxHull": payload.trace_max_hull,
                                     "interior": payload.trace_interior,
                                 },
@@ -267,12 +273,24 @@ async def openbone_autorig(
                     steps.append("trace_mesh")
 
                 if payload.auto_weights and bones:
-                    for slot_name in slots:
+                    doc = _check_tool(
+                        "get_document",
+                        await client.call_tool("get_document", {"section": "skeleton"}),
+                    )
+                    if isinstance(doc, dict):
+                        for s in doc.get("slots") or []:
+                            if isinstance(s, dict) and s.get("attachment"):
+                                att = str(s["attachment"])
+                                for key in ("id", "name"):
+                                    if s.get(key):
+                                        part_attachments[str(s[key])] = att
+                    for slot_id in slots:
+                        attachment = part_attachments.get(slot_id, slot_id)
                         _check_tool(
                             "auto_weights",
                             await client.call_tool(
                                 "auto_weights",
-                                {"slot": slot_name, "attachment": slot_name, "bones": bones},
+                                {"slot": slot_id, "attachment": attachment, "bones": bones},
                             ),
                         )
                     steps.append("auto_weights")
