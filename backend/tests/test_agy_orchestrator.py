@@ -458,3 +458,120 @@ async def test_stream_agy_chat_reaps_subprocess_on_disconnect(tmp_path: Path) ->
 
     assert proc.terminated is True
     assert len(registry._jobs) == 0
+
+
+@pytest.mark.asyncio
+async def test_stream_agy_chat_passes_4mib_limit_and_wraps_oserror(
+    tmp_path: Path,
+) -> None:
+    from app.services.agy_orchestrator import stream_agy_chat
+    from app.services.job_registry import JobRegistry
+
+    registry = JobRegistry()
+    captured_kwargs: dict[str, Any] = {}
+
+    async def _fake_exec_oserror(*cmd: str, **kwargs: Any) -> _FakeProc:
+        captured_kwargs.update(kwargs)
+        raise FileNotFoundError("No such file or directory: '/missing/agy'")
+
+    with patch(
+        "app.services.agy_orchestrator.asyncio.create_subprocess_exec",
+        new=AsyncMock(side_effect=_fake_exec_oserror),
+    ):
+        frames = [
+            frame
+            async for frame in stream_agy_chat(
+                project_id="hero-1",
+                project_dir=tmp_path,
+                cmd=["/missing/agy", "--dangerously-skip-permissions", "-p=hi"],
+                job_id="agy-oserr",
+                registry=registry,
+            )
+        ]
+
+    assert captured_kwargs.get("limit") == 4 * 1024 * 1024
+    events = _parse_sse_events("".join(frames))
+    assert len(events) == 1
+    assert events[0][0] == "error"
+    assert events[0][1]["ok"] is False
+    assert events[0][1]["job_id"] == "agy-oserr"
+    assert "/missing/agy" in events[0][1]["detail"]
+    assert len(registry._jobs) == 0
+
+
+@pytest.mark.asyncio
+async def test_stream_agy_chat_reaps_proc_on_generator_close_and_error(
+    tmp_path: Path,
+) -> None:
+    from app.services.agy_orchestrator import stream_agy_chat
+    from app.services.job_registry import JobRegistry
+
+    class _BlockingStderr:
+        def __init__(self) -> None:
+            self.cancelled = False
+
+        async def read(self) -> bytes:
+            try:
+                await asyncio.sleep(10)
+            except asyncio.CancelledError:
+                self.cancelled = True
+                raise
+            return b""
+
+    # Case 1: GeneratorExit via aclose() mid-stream
+    init_bytes = (
+        json.dumps({"type": "system", "subtype": "init", "session_id": "s1"}) + "\n"
+    ).encode()
+    proc1 = _FakeProc([init_bytes], returncode=0)
+    stderr1 = _BlockingStderr()
+    proc1.stderr = stderr1  # type: ignore[assignment]
+    registry = JobRegistry()
+
+    with patch(
+        "app.services.agy_orchestrator.asyncio.create_subprocess_exec",
+        new=AsyncMock(return_value=proc1),
+    ):
+        gen = stream_agy_chat(
+            project_id="hero-1",
+            project_dir=tmp_path,
+            cmd=["agy", "--dangerously-skip-permissions", "-p=hi"],
+            job_id="agy-close",
+            registry=registry,
+        )
+        first_frame = await gen.__anext__()
+        assert "session_init" in first_frame
+        await asyncio.sleep(0)
+        await gen.aclose()
+
+    assert proc1.terminated is True
+    assert stderr1.cancelled is True
+    assert len(registry._jobs) == 0
+
+    # Case 2: Unexpected exception during stdout.readline()
+    class _ExplodingStdout:
+        async def readline(self) -> bytes:
+            await asyncio.sleep(0)
+            raise RuntimeError("boom")
+
+    proc2 = _FakeProc([], returncode=0)
+    stderr2 = _BlockingStderr()
+    proc2.stdout = _ExplodingStdout()  # type: ignore[assignment]
+    proc2.stderr = stderr2  # type: ignore[assignment]
+
+    with patch(
+        "app.services.agy_orchestrator.asyncio.create_subprocess_exec",
+        new=AsyncMock(return_value=proc2),
+    ):
+        gen2 = stream_agy_chat(
+            project_id="hero-1",
+            project_dir=tmp_path,
+            cmd=["agy", "--dangerously-skip-permissions", "-p=hi"],
+            job_id="agy-boom",
+            registry=registry,
+        )
+        with pytest.raises(RuntimeError, match="boom"):
+            await gen2.__anext__()
+
+    assert proc2.terminated is True
+    assert stderr2.cancelled is True
+    assert len(registry._jobs) == 0

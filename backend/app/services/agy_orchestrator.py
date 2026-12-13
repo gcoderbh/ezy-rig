@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import re
 from collections.abc import AsyncIterator
@@ -18,6 +19,7 @@ _ARTIFACT_SUBDIRS = (
     "exports",
     "spritegen",
 )
+_STREAM_LIMIT_BYTES = 4 * 1024 * 1024
 _MEDIA_EXTS = {".png", ".gif", ".webp", ".jpg", ".jpeg"}
 _MENTIONED_PATH_RE = re.compile(
     r"(?:^|[\s\"'`(])([A-Za-z0-9_./-]+\.(?:png|gif|webp|jpg|jpeg))(?=[\s\"'`),;:]|$)",
@@ -383,12 +385,24 @@ async def stream_agy_chat(
     emitted_artifacts: set[str] = set()
     mentioned_paths: set[str] = set()
 
-    proc = await asyncio.create_subprocess_exec(
-        *cmd,
-        cwd=str(project_dir),
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-    )
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            cwd=str(project_dir),
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            limit=_STREAM_LIMIT_BYTES,
+        )
+    except OSError as exc:
+        yield _format_sse(
+            "error",
+            {
+                "job_id": job_id,
+                "ok": False,
+                "detail": f"Failed to start agy CLI: {exc}",
+            },
+        )
+        return
     registry.register(job_id, proc)
     stderr_task: asyncio.Task[bytes] | None = (
         asyncio.create_task(proc.stderr.read()) if proc.stderr is not None else None
@@ -458,10 +472,12 @@ async def stream_agy_chat(
             ):
                 yield _format_sse("artifact_preview", art)
             yield _format_sse("done", {"job_id": job_id, "ok": True, "exit_code": 0})
-    except asyncio.CancelledError:
-        await _terminate_proc(proc)
-        raise
     finally:
-        if stderr_task is not None and not stderr_task.done():
-            stderr_task.cancel()
+        if proc.returncode is None:
+            await _terminate_proc(proc)
+        if stderr_task is not None:
+            if not stderr_task.done():
+                stderr_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await stderr_task
         registry.unregister(job_id)
