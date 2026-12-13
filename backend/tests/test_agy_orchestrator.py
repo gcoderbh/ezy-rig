@@ -125,9 +125,7 @@ def test_build_agy_command_ordering_and_attached_prompt(tmp_path: Path) -> None:
     )
     assert "--resume" in cmd_resume
     assert cmd_resume[cmd_resume.index("--resume") + 1] == "conv-abc-123"
-    assert cmd_resume.index("--dangerously-skip-permissions") < cmd_resume.index(
-        f"-p={prompt}"
-    )
+    assert cmd_resume.index("--dangerously-skip-permissions") < cmd_resume.index(f"-p={prompt}")
 
     # Reject flag-like resume_id
     with pytest.raises(ValueError):
@@ -277,16 +275,12 @@ def test_parse_agy_stream_line_normalizes_events() -> None:
     assert parse_agy_stream_line("not valid json") == []
 
 
-def test_orchestrator_chat_sse_endpoint(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_orchestrator_chat_sse_endpoint(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("EZY_RIG_WORKSPACE_ROOT", str(tmp_path))
     app = create_app()
     client = TestClient(app)
 
-    create_resp = client.post(
-        "/api/projects", json={"name": "Hero", "style": "pixel_art"}
-    )
+    create_resp = client.post("/api/projects", json={"name": "Hero", "style": "pixel_art"})
     assert create_resp.status_code == 201
     project_id = create_resp.json()["id"]
     proj_dir = tmp_path / "projects" / project_id
@@ -361,9 +355,7 @@ def test_orchestrator_chat_sse_endpoint(
     # Verify CLI invocation safety
     assert "--dangerously-skip-permissions" in captured_cmd
     prompt_arg = next(a for a in captured_cmd if a.startswith("-p="))
-    assert captured_cmd.index("--dangerously-skip-permissions") < captured_cmd.index(
-        prompt_arg
-    )
+    assert captured_cmd.index("--dangerously-skip-permissions") < captured_cmd.index(prompt_arg)
 
     events = _parse_sse_events(resp.text)
     event_names = [name for name, _ in events]
@@ -376,10 +368,7 @@ def test_orchestrator_chat_sse_endpoint(
     # Artifact preview points to safe project files URL
     artifact_data = next(data for name, data in events if name == "artifact_preview")
     assert artifact_data["rel_path"] == "openbone/renders/walk.gif"
-    assert (
-        artifact_data["url"]
-        == f"/api/projects/{project_id}/files/openbone/renders/walk.gif"
-    )
+    assert artifact_data["url"] == f"/api/projects/{project_id}/files/openbone/renders/walk.gif"
     assert artifact_data["kind"] == "gif"
 
     # JobRegistry is cleaned up after stream completes
@@ -393,9 +382,7 @@ def test_orchestrator_chat_rejects_traversal_and_emits_cancelled(
     app = create_app()
     client = TestClient(app)
 
-    create_resp = client.post(
-        "/api/projects", json={"name": "Hero2", "style": "ghibli_2d"}
-    )
+    create_resp = client.post("/api/projects", json={"name": "Hero2", "style": "ghibli_2d"})
     project_id = create_resp.json()["id"]
 
     # Path traversal in attached_refs -> HTTP 400
@@ -575,3 +562,57 @@ async def test_stream_agy_chat_reaps_proc_on_generator_close_and_error(
     assert proc2.terminated is True
     assert stderr2.cancelled is True
     assert len(registry._jobs) == 0
+
+
+def test_parse_agy_v1_native_stream_json() -> None:
+    init_evs = parse_agy_stream_line(
+        json.dumps(
+            {
+                "event": "init",
+                "conversation_id": "conv-123",
+                "init": {"model": "gemini-4-neon-medium", "cwd": "/tmp"},
+            }
+        )
+    )
+    assert init_evs == [
+        {
+            "event": "session_init",
+            "data": {
+                "session_id": "conv-123",
+                "conversation_id": "conv-123",
+                "model": "gemini-4-neon-medium",
+                "cwd": "/tmp",
+            },
+        }
+    ]
+    delta_evs = parse_agy_stream_line(
+        json.dumps(
+            {
+                "event": "step_update",
+                "step_update": {
+                    "conversation_id": "conv-123",
+                    "step_index": 1,
+                    "state": "ACTIVE",
+                    "step_type": "agent_response",
+                    "text_delta": "สวัสดี",
+                },
+            }
+        )
+    )
+    assert delta_evs == [{"event": "assistant_delta", "data": {"text": "สวัสดี"}}]
+    done_evs = parse_agy_stream_line(
+        json.dumps(
+            {
+                "event": "result",
+                "result": {
+                    "conversation_id": "conv-123",
+                    "status": "SUCCESS",
+                    "response": "สวัสดี\n",
+                    "duration_seconds": 1.25,
+                },
+            }
+        )
+    )
+    assert done_evs[0]["event"] == "done"
+    assert done_evs[0]["data"]["conversation_id"] == "conv-123"
+    assert done_evs[0]["data"]["duration_ms"] == 1250
