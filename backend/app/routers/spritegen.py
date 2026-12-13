@@ -275,7 +275,7 @@ async def list_run_frames(project_id: str, run_name: str) -> dict[str, Any]:
 
 
 @router.post("/curation/start")
-async def start_curation(
+def start_curation(
     project_id: str,
     payload: CurationStartRequest,
     request: Request,
@@ -294,14 +294,14 @@ async def start_curation(
 
 
 @router.post("/curation/stop")
-async def stop_curation(project_id: str, request: Request) -> dict[str, Any]:
+def stop_curation(project_id: str, request: Request) -> dict[str, Any]:
     _load_project(project_id)
     manager: CurationServerManager = request.app.state.curation_manager
     return manager.stop(project_id)
 
 
 @router.get("/curation/status")
-async def curation_status(project_id: str, request: Request) -> dict[str, Any]:
+def curation_status(project_id: str, request: Request) -> dict[str, Any]:
     _load_project(project_id)
     manager: CurationServerManager = request.app.state.curation_manager
     return manager.status(project_id)

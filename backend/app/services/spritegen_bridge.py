@@ -222,6 +222,14 @@ async def stream_spritegen_command(
                 proc.terminate()
             except ProcessLookupError:
                 pass
+            try:
+                await asyncio.wait_for(proc.wait(), timeout=3.0)
+            except asyncio.TimeoutError:
+                try:
+                    proc.kill()
+                except ProcessLookupError:
+                    pass
+                await proc.wait()
         raise
     finally:
         registry.unregister(job_id)
@@ -273,9 +281,12 @@ class CurationServerManager:
             shell=False,
         )
         with self._lock:
+            displaced = self._servers.get(project_id)
             self._servers[project_id] = _CurationProcess(
                 proc=proc, port=port, run_dir=resolved_run
             )
+        if displaced is not None:
+            self._terminate_proc(displaced.proc)
         return {
             "running": True,
             "url": f"http://127.0.0.1:{port}",
