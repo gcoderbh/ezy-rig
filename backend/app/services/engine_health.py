@@ -119,6 +119,7 @@ async def probe_openbone_mcp(settings: Settings) -> OpenBoneMcpStatus:
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
+            limit=16 * 1024 * 1024,
         )
         if proc.stdin is None or proc.stdout is None:
             raise RuntimeError("OpenBone MCP stdio pipes unavailable")
