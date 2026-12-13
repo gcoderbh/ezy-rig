@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
-from app.services.openbone_mcp import OpenBoneMcpClient, sanitize_tool_paths
+from app.services.openbone_mcp import OpenBoneMcpClient, OpenBoneMcpError, sanitize_tool_paths
 
 # Minimal 1x1 transparent PNG
 TINY_PNG = base64.b64decode(
@@ -352,3 +352,29 @@ def test_openbone_power_endpoints(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
         json={"tool": "import_image", "arguments": {"path": "../../etc/passwd"}},
     )
     assert escape_call.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_mcp_client_wraps_oserror_and_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    # 1. Missing binary -> OSError wrapped in OpenBoneMcpError
+    bad_client = OpenBoneMcpClient(command=["definitely-nonexistent-openbone-bin-xyz"])
+    with pytest.raises(OpenBoneMcpError, match="Failed to launch OpenBone MCP"):
+        async with bad_client:
+            pass
+
+    # 2. Hanging server -> TimeoutError wrapped in OpenBoneMcpError
+    hang_cmd = [sys.executable, "-u", "-c", "import time; time.sleep(10)"]
+    slow_client = OpenBoneMcpClient(command=hang_cmd, timeout=0.1)
+    with pytest.raises(OpenBoneMcpError, match="timed out"):
+        async with slow_client:
+            pass
+    assert slow_client._proc is None
+
+    # 3. Router maps OpenBoneMcpError (e.g. from missing binary) to HTTP 502
+    def _failing_client(*args: Any, **kwargs: Any) -> OpenBoneMcpClient:
+        return OpenBoneMcpClient(command=["definitely-nonexistent-openbone-bin-xyz"])
+
+    monkeypatch.setattr("app.routers.openbone.OpenBoneMcpClient", _failing_client)
+    api = TestClient(create_app())
+    resp = api.get("/api/openbone/tools")
+    assert resp.status_code == 502

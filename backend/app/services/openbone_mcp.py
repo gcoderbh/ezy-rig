@@ -177,14 +177,17 @@ class OpenBoneMcpClient:
         if self._proc is not None:
             return
         cmd, cwd = self._build_command()
-        self._proc = await asyncio.create_subprocess_exec(
-            *cmd,
-            cwd=cwd,
-            stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-            limit=_STDIO_LINE_LIMIT,
-        )
+        try:
+            self._proc = await asyncio.create_subprocess_exec(
+                *cmd,
+                cwd=cwd,
+                stdin=asyncio.subprocess.PIPE,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                limit=_STDIO_LINE_LIMIT,
+            )
+        except OSError as exc:
+            raise OpenBoneMcpError(f"Failed to launch OpenBone MCP ({cmd[0]}): {exc}") from exc
         try:
             init_result = await self._request(
                 "initialize",
@@ -204,8 +207,11 @@ class OpenBoneMcpClient:
         if self._proc is None or self._proc.stdin is None:
             raise OpenBoneMcpError("OpenBone MCP process is not running")
         encoded = (json.dumps(payload) + "\n").encode("utf-8")
-        self._proc.stdin.write(encoded)
-        await self._proc.stdin.drain()
+        try:
+            self._proc.stdin.write(encoded)
+            await self._proc.stdin.drain()
+        except OSError as exc:
+            raise OpenBoneMcpError(f"Failed writing to OpenBone MCP stdin: {exc}") from exc
 
     async def _read_response(self, expected_id: int) -> dict[str, Any]:
         if self._proc is None or self._proc.stdout is None:
@@ -251,7 +257,12 @@ class OpenBoneMcpClient:
                     "params": params,
                 }
             )
-            msg = await asyncio.wait_for(self._read_response(req_id), timeout=self._timeout)
+            try:
+                msg = await asyncio.wait_for(self._read_response(req_id), timeout=self._timeout)
+            except asyncio.TimeoutError as exc:
+                raise OpenBoneMcpError(
+                    f"OpenBone MCP request '{method}' timed out after {self._timeout}s"
+                ) from exc
         if "error" in msg and msg["error"] is not None:
             err = msg["error"]
             message = err.get("message") if isinstance(err, dict) else str(err)
