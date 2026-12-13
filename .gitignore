@@ -1,0 +1,19 @@
+# Engines & runtime workspace data (bootstrapped by ./scripts/setup.sh)
+engines/
+workspace_data/
+
+# Python virtualenvs & caches
+.venv/
+backend/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Frontend build & dependencies
+frontend/node_modules/
+frontend/dist/
+
+# Tooling & OS
+.superpowers/
+.DS_Store

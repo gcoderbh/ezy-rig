@@ -1,0 +1,33 @@
+[project]
+name = "ezy-rig-backend"
+version = "2.0.0"
+description = "Ezy-Rig v2 Thin Thai Studio Orchestrator backend"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "python-multipart>=0.0.12",
+    "httpx>=0.27.0",
+    "pillow>=10.4.0",
+    "pydantic>=2.9.0",
+    "sprite-gen @ git+https://github.com/aldegad/sprite-gen.git@42a5a497358b1647b2ac6d5b1a80d3dffdcaacf4",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "ruff>=0.7.0",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
