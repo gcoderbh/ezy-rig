@@ -13,6 +13,7 @@ import {
 import { api } from '../../lib';
 import { useStudioStore } from '../../store';
 import type { GodotExportResponse, OpenBoneRenderResponse } from '../../types';
+import { OpenBoneGaitPanel } from './OpenBoneGaitPanel';
 
 export function OpenBoneTab() {
   const activeProjectId = useStudioStore((s) => s.activeProjectId);
@@ -259,6 +260,17 @@ export function OpenBoneTab() {
               <span>รัน Auto-Rig ครบชุด</span>
             </button>
           </div>
+
+          <OpenBoneGaitPanel
+            projectId={activeProjectId}
+            filename={filename}
+            disabled={Boolean(busyAction)}
+            onStatus={(msg) => {
+              setErrorMsg(null);
+              setStatusMsg(msg);
+            }}
+            onError={(msg) => setErrorMsg(msg)}
+          />
 
           <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/60 p-3.5 text-xs">
             <h3 className="mb-2.5 font-semibold text-zinc-200">

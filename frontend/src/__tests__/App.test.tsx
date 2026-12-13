@@ -29,6 +29,18 @@ const MOCK_ENGINES = {
     status_code: 200,
     error: null,
   },
+  sprite_forge: {
+    available: true,
+    skills_dir: '/Users/test/.claude/skills',
+    skills_count: 5,
+    overall: 'OK',
+    ffmpeg_ok: true,
+    numpy_ok: true,
+    scipy_ok: true,
+    video_api_routes: { xai: false, fal: false, byteplus: false },
+    clip_upload_ready: true,
+    error: null,
+  },
 };
 
 const MOCK_PROJECTS = [
@@ -84,6 +96,18 @@ function createFetchMock(projects = MOCK_PROJECTS) {
         headers: { 'Content-Type': 'application/json' },
       });
     }
+    if (url.endsWith('/api/sprite-forge/doctor')) {
+      return new Response(JSON.stringify(MOCK_ENGINES.sprite_forge), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    if (url.includes('/sprite-forge/clips')) {
+      return new Response(JSON.stringify({ clips: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
     return new Response(JSON.stringify({}), {
       status: 200,
       headers: { 'Content-Type': 'application/json' },
@@ -121,6 +145,7 @@ describe('Ezy-Rig v2 Studio App', () => {
     await waitFor(() => {
       expect(within(header).getByText('agy')).toBeInTheDocument();
       expect(within(header).getByText('sprite-gen')).toBeInTheDocument();
+      expect(within(header).getByText('Sprite Forge')).toBeInTheDocument();
       expect(within(header).getByText('OpenBone MCP')).toBeInTheDocument();
       expect(within(header).getByText(/155 tools/i)).toBeInTheDocument();
       expect(within(header).getByText('OpenBone Editor')).toBeInTheDocument();
@@ -185,6 +210,23 @@ describe('Ezy-Rig v2 Studio App', () => {
     expect(screen.getByRole('button', { name: /เรนเดอร์เฟรม/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /เรนเดอร์ GIF/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /ส่งออก Godot 4/i })).toBeInTheDocument();
+    expect(screen.getByText(/สร้างท่าวิ่ง\/เดิน Gait IK \(0px Drift\)/i)).toBeInTheDocument();
+  });
+
+  it('switches to Sprite Forge tab and displays doctor status, clip upload, OKLab Colour Lock, and Lock Feet toggles', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    const forgeTab = screen.getByRole('tab', { name: /วิดีโอเป็นสไปรต์ \(Sprite Forge\)/i });
+    await user.click(forgeTab);
+
+    expect(forgeTab).toHaveAttribute('aria-selected', 'true');
+    await waitFor(() => {
+      expect(screen.getByText(/Forge Doctor:/i)).toBeInTheDocument();
+    });
+    expect(screen.getByLabelText(/OKLab Colour Lock/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/ล็อกเท้า \(Lock Feet\)/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /เริ่มแปลงวิดีโอเป็นสไปรต์/i })).toBeInTheDocument();
   });
 
   it('handles an empty project list gracefully', async () => {

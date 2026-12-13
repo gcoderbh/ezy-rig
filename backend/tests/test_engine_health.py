@@ -108,6 +108,21 @@ def test_engine_health_uses_no_bridge_and_returns_schema(
     monkeypatch.setattr(
         engine_health.asyncio, "create_subprocess_exec", fake_create_subprocess_exec
     )
+    from app.models import SpriteForgeStatus
+
+    async def fake_probe_sprite_forge(_settings: Any) -> SpriteForgeStatus:
+        return SpriteForgeStatus(
+            available=True,
+            skills_dir="/tmp/skills",
+            skills_count=5,
+            overall="OK",
+            ffmpeg_ok=True,
+            numpy_ok=True,
+            scipy_ok=True,
+            clip_upload_ready=True,
+        )
+
+    monkeypatch.setattr(engine_health, "probe_sprite_forge", fake_probe_sprite_forge)
 
     class _FakeHttpResponse:
         status_code = 200
@@ -135,7 +150,15 @@ def test_engine_health_uses_no_bridge_and_returns_schema(
     payload = resp.json()
 
     # Check top-level schema keys
-    assert set(payload.keys()) == {"agy", "sprite_gen", "openbone_mcp", "openbone_editor"}
+    assert set(payload.keys()) == {
+        "agy",
+        "sprite_gen",
+        "openbone_mcp",
+        "openbone_editor",
+        "sprite_forge",
+    }
+    assert payload["sprite_forge"]["available"] is True
+    assert payload["sprite_forge"]["scipy_ok"] is True
 
     assert payload["agy"]["available"] is True
     assert "0.9.0" in payload["agy"]["version"]

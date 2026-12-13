@@ -1,5 +1,5 @@
 export type ProjectStyle = 'pixel_art' | 'ghibli_2d';
-export type StudioTab = 'orchestrator' | 'spritegen' | 'openbone';
+export type StudioTab = 'orchestrator' | 'spritegen' | 'openbone' | 'spriteforge';
 
 export interface ProjectMeta {
   id: string;
@@ -45,11 +45,25 @@ export interface OpenBoneEditorStatus {
   error: string | null;
 }
 
+export interface SpriteForgeStatus {
+  available: boolean;
+  skills_dir: string;
+  skills_count: number;
+  overall: string | null;
+  ffmpeg_ok: boolean;
+  numpy_ok: boolean;
+  scipy_ok: boolean;
+  video_api_routes: Record<string, boolean>;
+  clip_upload_ready: boolean;
+  error: string | null;
+}
+
 export interface EngineStatusResponse {
   agy: AgyStatus;
   sprite_gen: SpriteGenStatus;
   openbone_mcp: OpenBoneMcpStatus;
   openbone_editor: OpenBoneEditorStatus;
+  sprite_forge?: SpriteForgeStatus;
 }
 
 export interface ArtifactPreview {
@@ -115,4 +129,50 @@ export interface OpenBoneRenderResponse {
   rel_path: string;
   mime_type: string;
   size_bytes: number;
+}
+
+export interface SpriteForgeClipItem {
+  filename: string;
+  rel_path: string;
+  url: string;
+  size_bytes: number;
+}
+
+export interface SpriteForgeResult {
+  run_id: string;
+  action: string;
+  finish: string;
+  fps: number;
+  frame_count: number;
+  contact_sheet_url: string;
+  preview_gif_url: string;
+  godot_zip_url: string;
+  godot_zip_rel_path: string;
+  qa: Record<string, unknown>;
+}
+
+export interface OpenBoneGaitReport {
+  animation_name: string;
+  mode: 'run' | 'walk';
+  frames: number;
+  fps: number;
+  duration: number;
+  stride_world_units: number;
+  stance_fraction: number;
+  lift_height: number;
+  torso_lean_deg: number;
+  leg_length_px: number;
+  max_reach_ratio: number;
+  max_foot_drift_px: number;
+  ik_clamps: number;
+  planted_runs: Record<string, number[]>;
+}
+
+export interface OpenBoneGaitResponse {
+  ok: boolean;
+  obone_rel_path: string;
+  sheet_url: string;
+  travel_url: string;
+  gif_url: string;
+  gait_report: OpenBoneGaitReport;
 }

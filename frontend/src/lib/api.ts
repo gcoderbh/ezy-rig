@@ -2,10 +2,13 @@ import type {
   CurationStatus,
   EngineStatusResponse,
   GodotExportResponse,
+  OpenBoneGaitResponse,
   OpenBoneRenderResponse,
   ProjectMeta,
   ProjectStyle,
   RefItem,
+  SpriteForgeClipItem,
+  SpriteForgeStatus,
   SpriteGenFramesResponse,
   SpriteGenRunSummary,
 } from '../types';
@@ -187,4 +190,42 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     }),
+
+  openBoneApplyGait: (
+    projectId: string,
+    payload: {
+      filename?: string;
+      mode: 'run' | 'walk';
+      frames?: number;
+      fps?: number;
+      stride_world_units?: number;
+      lift_height?: number;
+      torso_lean_deg?: number;
+      use_bridge?: boolean;
+    },
+  ) =>
+    requestJson<OpenBoneGaitResponse>(`/api/projects/${projectId}/openbone/apply-gait`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+
+  getSpriteForgeDoctor: () => requestJson<SpriteForgeStatus>('/api/sprite-forge/doctor'),
+
+  listSpriteForgeClips: (projectId: string) =>
+    requestJson<{ clips: SpriteForgeClipItem[] }>(
+      `/api/projects/${projectId}/sprite-forge/clips`,
+    ),
+
+  uploadSpriteForgeClip: (projectId: string, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return requestJson<SpriteForgeClipItem>(
+      `/api/projects/${projectId}/sprite-forge/upload-clip`,
+      {
+        method: 'POST',
+        body: form,
+      },
+    );
+  },
 };

@@ -6,7 +6,15 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routers import engines, openbone, orchestrator, projects, spritegen
+from app.routers import (
+    engines,
+    openbone,
+    openbone_gait,
+    orchestrator,
+    projects,
+    sprite_forge,
+    spritegen,
+)
 from app.services.job_registry import JobRegistry
 from app.services.spritegen_bridge import CurationServerManager
 
@@ -41,7 +49,9 @@ def create_app() -> FastAPI:
     app.include_router(projects.router)
     app.include_router(spritegen.router)
     app.include_router(openbone.router)
+    app.include_router(openbone_gait.router)
     app.include_router(orchestrator.router)
+    app.include_router(sprite_forge.router)
 
     @app.post("/api/jobs/{job_id}/cancel")
     async def cancel_job(job_id: str, request: Request) -> dict[str, object]:

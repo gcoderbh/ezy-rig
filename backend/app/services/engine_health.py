@@ -17,6 +17,7 @@ from app.models import (
     OpenBoneMcpStatus,
     SpriteGenStatus,
 )
+from app.services.sprite_forge_bridge import probe_sprite_forge
 
 
 async def probe_agy(settings: Settings) -> AgyStatus:
@@ -199,15 +200,17 @@ async def probe_openbone_editor(settings: Settings) -> OpenBoneEditorStatus:
 
 
 async def collect_engine_status(settings: Settings) -> EngineStatusResponse:
-    agy, sprite_gen, openbone_mcp, openbone_editor = await asyncio.gather(
+    agy, sprite_gen, openbone_mcp, openbone_editor, sprite_forge = await asyncio.gather(
         probe_agy(settings),
         probe_sprite_gen(),
         probe_openbone_mcp(settings),
         probe_openbone_editor(settings),
+        probe_sprite_forge(settings),
     )
     return EngineStatusResponse(
         agy=agy,
         sprite_gen=sprite_gen,
         openbone_mcp=openbone_mcp,
         openbone_editor=openbone_editor,
+        sprite_forge=sprite_forge,
     )

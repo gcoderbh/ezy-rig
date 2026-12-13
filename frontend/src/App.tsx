@@ -1,8 +1,9 @@
 import { useEffect } from 'react';
-import { Bone, Bot, Grid2X2 } from 'lucide-react';
+import { Bone, Bot, Clapperboard, Grid2X2 } from 'lucide-react';
 import { ProjectSidebar, TopBar } from './components/layout';
 import { OpenBoneTab } from './components/openbone';
 import { OrchestratorTab } from './components/orchestrator';
+import { SpriteForgeTab } from './components/spriteforge';
 import { SpriteGenTab } from './components/spritegen';
 import { useStudioStore } from './store';
 import type { StudioTab } from './types';
@@ -11,6 +12,7 @@ const TABS: { id: StudioTab; label: string; icon: typeof Bot }[] = [
   { id: 'orchestrator', label: 'AI คุมระบบ (Orchestrator)', icon: Bot },
   { id: 'spritegen', label: 'สไปรต์ชีต (sprite-gen)', icon: Grid2X2 },
   { id: 'openbone', label: 'ริก 2D โปร (OpenBone)', icon: Bone },
+  { id: 'spriteforge', label: 'วิดีโอเป็นสไปรต์ (Sprite Forge)', icon: Clapperboard },
 ];
 
 export function App() {
@@ -64,6 +66,7 @@ export function App() {
             {activeTab === 'orchestrator' && <OrchestratorTab />}
             {activeTab === 'spritegen' && <SpriteGenTab />}
             {activeTab === 'openbone' && <OpenBoneTab />}
+            {activeTab === 'spriteforge' && <SpriteForgeTab />}
           </div>
         </main>
       </div>

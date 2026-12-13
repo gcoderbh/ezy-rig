@@ -52,6 +52,22 @@ export function TopBar() {
 
         <div
           className="flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/90 px-2.5 py-1 text-xs text-zinc-200"
+          title={
+            engines?.sprite_forge?.error ??
+            `Sprite Forge (${engines?.sprite_forge?.skills_count ?? 0} skills · scipy=${engines?.sprite_forge?.scipy_ok ? 'OK' : 'off'})`
+          }
+        >
+          <StatusDot ok={engines?.sprite_forge?.available} />
+          <span className="font-medium">Sprite Forge</span>
+          {engines?.sprite_forge?.scipy_ok && (
+            <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
+              scipy
+            </span>
+          )}
+        </div>
+
+        <div
+          className="flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/90 px-2.5 py-1 text-xs text-zinc-200"
           title={engines?.openbone_mcp.error ?? 'OpenBone MCP stdio server'}
         >
           <StatusDot ok={engines?.openbone_mcp.available} />
