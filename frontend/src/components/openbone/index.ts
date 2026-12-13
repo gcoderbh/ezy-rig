@@ -1,0 +1,1 @@
+export { OpenBoneTab } from './OpenBoneTab';
