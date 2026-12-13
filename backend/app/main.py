@@ -1,14 +1,27 @@
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routers import engines, projects
+from app.routers import engines, projects, spritegen
 from app.services.job_registry import JobRegistry
+from app.services.spritegen_bridge import CurationServerManager
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="Ezy-Rig v2 Backend", version="2.0.0")
+    curation_manager = CurationServerManager()
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        try:
+            yield
+        finally:
+            curation_manager.stop_all()
+
+    app = FastAPI(title="Ezy-Rig v2 Backend", version="2.0.0", lifespan=lifespan)
 
     app.add_middleware(
         CORSMiddleware,
@@ -22,9 +35,11 @@ def create_app() -> FastAPI:
     )
 
     app.state.job_registry = JobRegistry()
+    app.state.curation_manager = curation_manager
 
     app.include_router(engines.router)
     app.include_router(projects.router)
+    app.include_router(spritegen.router)
 
     @app.post("/api/jobs/{job_id}/cancel")
     async def cancel_job(job_id: str, request: Request) -> dict[str, object]:
