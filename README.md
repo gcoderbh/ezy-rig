@@ -8,7 +8,7 @@ Ezy-Rig v2 คือสตูดิโอแอนิเมชัน 2D แบ�
 
 ## Character Showcase Gallery (24 FPS Live Preview)
 
-All 3 characters below were rigged, weighted, animated at **24 FPS**, and visually verified end-to-end in Ezy-Rig v2 + OpenBone using our battle-tested **[2D Rigging & Animation Playbook](docs/2d-rigging-playbook.md)** (Zero-Drift Leg IK `0.0px`, Weighted-Mesh Physics Constraints, Zero-Jitter Eye Blinking, 2.5D Contra-Rotation Twist, and Godot 4 `.obone` / `.obonb` / `.tres` / `.tscn` export).
+All 4 characters below were rigged, weighted, animated at **24 FPS**, and visually verified end-to-end in Ezy-Rig v2 + OpenBone using our battle-tested **[2D Rigging & Animation Playbook](docs/2d-rigging-playbook.md)** (Zero-Drift Leg IK `0.0px`, Weighted-Mesh Physics Constraints, Zero-Jitter Eye Blinking, 2.5D Contra-Rotation Twist, and Godot 4 `.obone` / `.obonb` / `.tres` / `.tscn` export).
 
 ### 1. Chibi Fluffy Mouse *(Flagship v9)*
 
@@ -41,6 +41,21 @@ All 3 characters below were rigged, weighted, animated at **24 FPS**, and visual
 - **Highlights:** Full 9-Action 24 FPS Combat Pack (`idle`, `walk`, `run`, `jump`, `slide`, `combo_123`, `death` + transitions), OpenBone State Machine, Zero-Drift Leg IK (`0.0px`), Godot 4 `.tres`/`.tscn` export ready.
 - **Rig Files:** [`werewolf.obone`](showcase/werewolf-warrior/werewolf.obone) · [`werewolf.obonb`](showcase/werewolf-warrior/werewolf.obonb)
 
+### 4. Chibi Snow Leopard *(v3 — Seamless Rasterizer + Godot 4 Spritesheet)*
+
+| Run (24 FPS) | Idle (24 FPS) | Blink (24 FPS) |
+| :---: | :---: | :---: |
+| <img src="showcase/chibi-snow-leopard-v3/run_24fps.gif" width="240" alt="Chibi Snow Leopard v3 Run 24 FPS" /> | <img src="showcase/chibi-snow-leopard-v3/idle_24fps.gif" width="240" alt="Chibi Snow Leopard v3 Idle 24 FPS" /> | <img src="showcase/chibi-snow-leopard-v3/blink_24fps.gif" width="240" alt="Chibi Snow Leopard v3 Blink 24 FPS" /> |
+
+- **Highlights:** Single-pass top-left-rule premultiplied-alpha bilinear mesh rasterizer (`patches/open-bone/0001-render-canvas-seamless-rasterizer.patch`, zero triangle seams), Zero-Drift 2-Bone Leg IK (`0.0px`), Weighted-Mesh Cape/Tail/Ears, Zero-Jitter Eye Blinking, and Godot 4 `.tres`/`.tscn` spritesheet export (74 frames across `idle`, `run`, `blink`).
+- **Rig, Export & Proofs:** [`leopard_v3.obone`](showcase/chibi-snow-leopard-v3/leopard_v3.obone) · [`leopard_v3.obonb`](showcase/chibi-snow-leopard-v3/leopard_v3.obonb) · [`leopard_v3_godot_spritesheet_05x.zip`](showcase/chibi-snow-leopard-v3/leopard_v3_godot_spritesheet_05x.zip) · [Setup Bones](showcase/chibi-snow-leopard-v3/setup_bones.png) · [Rest Overlay](showcase/chibi-snow-leopard-v3/rest_overlay.png) · [Pipeline Scripts](scripts/leopard_v3/README.md)
+- **Full 1x Spritesheet ZIP:** `leopard_v3_godot_spritesheet.zip` (~102 MB) exceeds GitHub's 100 MB per-file limit and is omitted from git. Regenerate it locally after `./scripts/setup.sh` with:
+  ```bash
+  cd backend && uv run python ../scripts/leopard_v3/leopard_v3_step5_export.py \
+    --obone ../showcase/chibi-snow-leopard-v3/leopard_v3.obone \
+    --out-dir ../workspace_data/exports/leopard_v3
+  ```
+
 ---
 
 ## 2D Rigging & Animation Playbook
@@ -60,7 +75,7 @@ Read our production-tested **[`docs/2d-rigging-playbook.md`](docs/2d-rigging-pla
 ```bash
 ./scripts/setup.sh
 ```
-สคริปต์นี้จะโคลน `UXCentury/open-bone` (pinned SHA) ลงใน `engines/open-bone`, ซิงค์ Python dependencies ใน `backend/` ด้วย `uv`, และติดตั้ง npm packages ใน `frontend/`
+สคริปต์นี้จะโคลน `UXCentury/open-bone` (pinned SHA) ลงใน `engines/open-bone`, ใช้แพตช์จาก `patches/open-bone/` อัตโนมัติ, ซิงค์ Python dependencies ใน `backend/` ด้วย `uv`, และติดตั้ง npm packages ใน `frontend/`
 
 ### 2. เปิดใช้งานทุกบริการพร้อมกัน
 ```bash
@@ -80,7 +95,9 @@ Read our production-tested **[`docs/2d-rigging-playbook.md`](docs/2d-rigging-pla
   - **สไปรต์ชีต (sprite-gen):** ควบคุม `prepare` (`pixel_unfake`) → `gen-set` (`--provider antigravity`) → `extract` (`Decontam`) → `compose-atlas` → Curation Webview → ส่งออก Godot 4 `.tres`/`.tscn` ZIP
   - **ริก 2D โปร (OpenBone):** ฝัง OpenBone Web Editor คู่กับ MCP Power Panel (`new_project`, `import_image`/`process_image`, `auto_rig` + `Weighted Mesh` + `IK` + `Physics`, `render_frame`/`render_gif`, ส่งออก Godot 4 `.tres`/`.tscn` หรือ `.obone`/`.obonb`)
 - **`backend/`** — FastAPI + `uv` จัดการ workspace (`workspace_data/`), SSE bridges (`sprite-gen`, `agy`), และ stdio JSON-RPC 2.0 client สำหรับ OpenBone MCP
-- **`showcase/`** — แกลเลอรีตัวละคร 24 FPS พร้อมไฟล์ริก `.obone`/`.obonb` และภาพพิสูจน์คุณภาพสำหรับทั้ง 3 ตัวละคร
+- **`showcase/`** — แกลเลอรีตัวละคร 24 FPS พร้อมไฟล์ริก `.obone`/`.obonb` และภาพพิสูจน์คุณภาพสำหรับทั้ง 4 ตัวละคร
+- **`patches/open-bone/`** — แพตช์ท้องถิ่นสำหรับ `UXCentury/open-bone` (เช่น seamless single-pass premultiplied-alpha bilinear mesh rasterizer) ที่ `./scripts/setup.sh` ใช้งานให้อัตโนมัติ
+- **`scripts/leopard_v3/`** — สคริปต์ไปป์ไลน์สร้างริก แอนิเมชัน ตรวจสอบ และส่งออก Chibi Snow Leopard v3 (`.obone`/`.obonb`/Godot 4 spritesheet)
 - **`docs/2d-rigging-playbook.md`** — คู่มือและเช็กลิสต์มาตรฐานการริกและทำแอนิเมชัน 2D ระดับโปร
 - **`engines/open-bone/`** — Gitignored, ติดตั้งอัตโนมัติผ่าน `./scripts/setup.sh`
 
