@@ -14,6 +14,25 @@ fi
 git -C "${OPENBONE_DIR}" fetch origin "${OPENBONE_SHA}" --depth 1 || git -C "${OPENBONE_DIR}" fetch --all
 git -C "${OPENBONE_DIR}" checkout --detach "${OPENBONE_SHA}"
 
+OPENBONE_PATCH_DIR="${ROOT_DIR}/patches/open-bone"
+if [ -d "${OPENBONE_PATCH_DIR}" ]; then
+  echo "==> Applying local OpenBone patches from ${OPENBONE_PATCH_DIR}..."
+  shopt -s nullglob
+  for patch in "${OPENBONE_PATCH_DIR}"/*.patch; do
+    patch_name="$(basename "${patch}")"
+    if git -C "${OPENBONE_DIR}" apply --reverse --check "${patch}" 2>/dev/null; then
+      echo "    - ${patch_name}: already applied, skipping."
+    elif git -C "${OPENBONE_DIR}" apply --check "${patch}" 2>/dev/null; then
+      git -C "${OPENBONE_DIR}" apply "${patch}"
+      echo "    - ${patch_name}: applied."
+    else
+      echo "ERROR: Failed to apply OpenBone patch ${patch_name} cleanly against ${OPENBONE_SHA}." >&2
+      exit 1
+    fi
+  done
+  shopt -u nullglob
+fi
+
 echo "==> Installing OpenBone JS dependencies..."
 (cd "${OPENBONE_DIR}" && pnpm install --frozen-lockfile)
 

@@ -1,0 +1,266 @@
+diff --git a/packages/render-canvas/src/index.ts b/packages/render-canvas/src/index.ts
+index 3ed602b..909c749 100644
+--- a/packages/render-canvas/src/index.ts
++++ b/packages/render-canvas/src/index.ts
+@@ -42,6 +42,16 @@ const BLEND: Record<string, GlobalCompositeOperation> = {
+ 
+ /** Straight-alpha copies of premultiplied pages, per source image (shared: editors make a renderer per frame). */
+ const straightCache = new WeakMap<object, CanvasImageSource>();
++/** Cached RGBA pixel buffers (with premultiplied RGB for halo-free bilinear sampling) for seamless single-pass mesh rasterisation. */
++interface RasterSource {
++  width: number;
++  height: number;
++  /** Straight RGBA bytes (for nearest sampling) */
++  rgba: Uint8ClampedArray;
++  /** Premultiplied RGB floats [0..255] + alpha [0..255] (for seam-free, halo-free bilinear sampling) */
++  pma: Float32Array;
++}
++const rasterSourceCache = new WeakMap<object, RasterSource | null>();
+ 
+ /**
+  * Browsers: turn a canvas into a decoded <img> in the background. Chrome's 2D canvas samples canvas sources
+@@ -76,6 +86,8 @@ export class CanvasRenderer {
+ 
+   /** Tinted copies of images, per image and (quantised) colour: drawn instead of the image when a slot is tinted. */
+   private tints = new WeakMap<object, Map<string, CanvasImageSource>>();
++  /** Reusable offscreen scratch canvas for single-pass seamless mesh rasterisation. */
++  private meshCanvas: { width: number; height: number; getContext(id: "2d"): Ctx2D | null } | null = null;
+   /**
+    * Convert premultiplied atlas pages back to straight alpha before drawing (a 2D canvas only composites straight
+    * alpha). Turn off when the resolver already returns converted sources.
+@@ -234,6 +246,225 @@ export class CanvasRenderer {
+     ctx.globalCompositeOperation = "source-over";
+   }
+ 
++  private getRasterSource(img: CanvasImageSource): RasterSource | null {
++    const key = img as object;
++    if (rasterSourceCache.has(key)) return rasterSourceCache.get(key) ?? null;
++    const src = img as { naturalWidth?: number; naturalHeight?: number; width?: number; height?: number };
++    const w = src.naturalWidth || src.width || 0;
++    const h = src.naturalHeight || src.height || 0;
++    if (!w || !h) {
++      rasterSourceCache.set(key, null);
++      return null;
++    }
++    const c = this.makeCanvas(w, h);
++    const g = c?.getContext("2d");
++    if (!c || !g) {
++      rasterSourceCache.set(key, null);
++      return null;
++    }
++    try {
++      g.clearRect(0, 0, w, h);
++      g.drawImage(img, 0, 0, w, h);
++      const rgba = g.getImageData(0, 0, w, h).data;
++      const pma = new Float32Array(rgba.length);
++      for (let i = 0; i < rgba.length; i += 4) {
++        const a = rgba[i + 3];
++        const af = a * (1 / 255);
++        pma[i] = rgba[i] * af;
++        pma[i + 1] = rgba[i + 1] * af;
++        pma[i + 2] = rgba[i + 2] * af;
++        pma[i + 3] = a;
++      }
++      const entry: RasterSource = { width: w, height: h, rgba, pma };
++      rasterSourceCache.set(key, entry);
++      return entry;
++    } catch {
++      rasterSourceCache.set(key, null);
++      return null;
++    }
++  }
++
++  /**
++   * Rasterise an entire textured triangle mesh into a single offscreen buffer using the exact
++   * top-left fill rule (so every interior pixel is owned by exactly one triangle — zero shared-edge
++   * anti-aliasing seams or double-blending) with premultiplied-alpha bilinear filtering, then composite
++   * once onto `ctx`. Returns false if pixel readback is unavailable (e.g. tainted browser canvas).
++   */
++  private drawTexturedMeshSeamless(
++    img: CanvasImageSource,
++    it: DrawItem,
++    iw: number,
++    ih: number,
++    tintedImg: CanvasImageSource | null,
++  ): boolean {
++    const { ctx } = this;
++    const rs = this.getRasterSource(img);
++    if (!rs) return false;
++    const cw = ctx.canvas.width;
++    const ch = ctx.canvas.height;
++    if (!cw || !ch) return true;
++
++    const v = it.vertices;
++    const uvs = it.uvs;
++    const idx = it.indices;
++    const m = ctx.getTransform();
++    const nVerts = v.length >> 1;
++    const sx = new Float64Array(nVerts);
++    const sy = new Float64Array(nVerts);
++    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
++    for (let i = 0; i < nVerts; i++) {
++      const vx = v[i * 2], vy = v[i * 2 + 1];
++      const px = m.a * vx + m.c * vy + m.e;
++      const py = m.b * vx + m.d * vy + m.f;
++      sx[i] = px;
++      sy[i] = py;
++      if (px < minX) minX = px;
++      if (py < minY) minY = py;
++      if (px > maxX) maxX = px;
++      if (py > maxY) maxY = py;
++    }
++    const bx0 = Math.max(0, Math.floor(minX));
++    const by0 = Math.max(0, Math.floor(minY));
++    const bx1 = Math.min(cw, Math.ceil(maxX));
++    const by1 = Math.min(ch, Math.ceil(maxY));
++    const bw = bx1 - bx0;
++    const bh = by1 - by0;
++    if (bw <= 0 || bh <= 0) return true;
++
++    if (!this.meshCanvas || this.meshCanvas.width < bw || this.meshCanvas.height < bh) {
++      const allocW = Math.max(bw, this.meshCanvas?.width ?? 0);
++      const allocH = Math.max(bh, this.meshCanvas?.height ?? 0);
++      const nc = this.makeCanvas(allocW, allocH) as { width: number; height: number; getContext(id: "2d"): Ctx2D | null } | null;
++      if (!nc) return false;
++      this.meshCanvas = nc;
++    }
++    const g = this.meshCanvas.getContext("2d");
++    if (!g) return false;
++
++    const outImg = g.createImageData(bw, bh);
++    const out = outImg.data;
++    const srcW = rs.width;
++    const srcH = rs.height;
++    const pma = rs.pma;
++    const rgba = rs.rgba;
++    const smooth = ctx.imageSmoothingEnabled !== false;
++
++    const tr = it.textureRect;
++    const uOff = tr && tintedImg ? -tr.x : 0;
++    const vOff = tr && tintedImg ? -tr.y : 0;
++    const uMin = tr && !tintedImg ? tr.x : 0;
++    const vMin = tr && !tintedImg ? tr.y : 0;
++    const uMax = (tr ? (tintedImg ? tr.width : tr.x + tr.width) : srcW) - 1;
++    const vMax = (tr ? (tintedImg ? tr.height : tr.y + tr.height) : srcH) - 1;
++
++    for (let t = 0; t < idx.length; t += 3) {
++      const i0 = idx[t], i1 = idx[t + 1], i2 = idx[t + 2];
++      let x0 = sx[i0], y0 = sy[i0];
++      let x1 = sx[i1], y1 = sy[i1];
++      let x2 = sx[i2], y2 = sy[i2];
++      let u0 = uvs[i0 * 2] * iw + uOff, w0 = uvs[i0 * 2 + 1] * ih + vOff;
++      let u1 = uvs[i1 * 2] * iw + uOff, w1 = uvs[i1 * 2 + 1] * ih + vOff;
++      let u2 = uvs[i2 * 2] * iw + uOff, w2 = uvs[i2 * 2 + 1] * ih + vOff;
++
++      let area = (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0);
++      if (Math.abs(area) < 1e-6) continue;
++      if (area < 0) {
++        area = -area;
++        let tmp = x1; x1 = x2; x2 = tmp;
++        tmp = y1; y1 = y2; y2 = tmp;
++        tmp = u1; u1 = u2; u2 = tmp;
++        tmp = w1; w1 = w2; w2 = tmp;
++      }
++      const invArea = 1 / area;
++
++      const tMinX = Math.max(bx0, Math.floor(Math.min(x0, x1, x2)));
++      const tMaxX = Math.min(bx1 - 1, Math.floor(Math.max(x0, x1, x2)));
++      const tMinY = Math.max(by0, Math.floor(Math.min(y0, y1, y2)));
++      const tMaxY = Math.min(by1 - 1, Math.floor(Math.max(y0, y1, y2)));
++      if (tMinX > tMaxX || tMinY > tMaxY) continue;
++
++      // Exact top-left fill rule for positive-area (y-down CW) triangles:
++      // shared edges have strictly opposite directions so every pixel on a shared edge belongs to exactly one triangle.
++      const tl0 = (y1 === y2 && x2 > x1) || y2 < y1;
++      const tl1 = (y2 === y0 && x0 > x2) || y0 < y2;
++      const tl2 = (y0 === y1 && x1 > x0) || y1 < y0;
++
++      const dx0 = x2 - x1, dy0 = y2 - y1;
++      const dx1 = x0 - x2, dy1 = y0 - y2;
++      const dx2 = x1 - x0, dy2 = y1 - y0;
++
++      for (let py = tMinY; py <= tMaxY; py++) {
++        const cy = py + 0.5;
++        const rowOff = (py - by0) * bw;
++        for (let px = tMinX; px <= tMaxX; px++) {
++          const cx = px + 0.5;
++          const e0 = dx0 * (cy - y1) - dy0 * (cx - x1);
++          if (e0 < 0 || (e0 === 0 && !tl0)) continue;
++          const e1 = dx1 * (cy - y2) - dy1 * (cx - x2);
++          if (e1 < 0 || (e1 === 0 && !tl1)) continue;
++          const e2 = dx2 * (cy - y0) - dy2 * (cx - x0);
++          if (e2 < 0 || (e2 === 0 && !tl2)) continue;
++
++          const b0 = e0 * invArea;
++          const b1 = e1 * invArea;
++          const b2 = 1 - b0 - b1;
++
++          // Map texture coordinates to texel centers (u - 0.5, v - 0.5) for crisp bilinear sampling
++          const tu = b0 * u0 + b1 * u1 + b2 * u2 - 0.5;
++          const tv = b0 * w0 + b1 * w1 + b2 * w2 - 0.5;
++          const o = (rowOff + (px - bx0)) * 4;
++
++          if (!smooth) {
++            const ix = Math.max(uMin, Math.min(uMax, Math.round(tu)));
++            const iy = Math.max(vMin, Math.min(vMax, Math.round(tv)));
++            const si = (iy * srcW + ix) * 4;
++            out[o] = rgba[si];
++            out[o + 1] = rgba[si + 1];
++            out[o + 2] = rgba[si + 2];
++            out[o + 3] = rgba[si + 3];
++          } else {
++            const x0i = Math.floor(tu);
++            const y0i = Math.floor(tv);
++            const fx = tu - x0i;
++            const fy = tv - y0i;
++            const sx0 = x0i < uMin ? uMin : x0i > uMax ? uMax : x0i;
++            const sx1 = x0i + 1 < uMin ? uMin : x0i + 1 > uMax ? uMax : x0i + 1;
++            const sy0 = y0i < vMin ? vMin : y0i > vMax ? vMax : y0i;
++            const sy1 = y0i + 1 < vMin ? vMin : y0i + 1 > vMax ? vMax : y0i + 1;
++
++            const k00 = (1 - fx) * (1 - fy);
++            const k10 = fx * (1 - fy);
++            const k01 = (1 - fx) * fy;
++            const k11 = fx * fy;
++
++            const i00 = (sy0 * srcW + sx0) * 4;
++            const i10 = (sy0 * srcW + sx1) * 4;
++            const i01 = (sy1 * srcW + sx0) * 4;
++            const i11 = (sy1 * srcW + sx1) * 4;
++
++            const a = pma[i00 + 3] * k00 + pma[i10 + 3] * k10 + pma[i01 + 3] * k01 + pma[i11 + 3] * k11;
++            if (a <= 0.5) continue;
++            const pr = pma[i00] * k00 + pma[i10] * k10 + pma[i01] * k01 + pma[i11] * k11;
++            const pg = pma[i00 + 1] * k00 + pma[i10 + 1] * k10 + pma[i01 + 1] * k01 + pma[i11 + 1] * k11;
++            const pb = pma[i00 + 2] * k00 + pma[i10 + 2] * k10 + pma[i01 + 2] * k01 + pma[i11 + 2] * k11;
++            const invA = 255 / a;
++            out[o] = Math.min(255, Math.round(pr * invA));
++            out[o + 1] = Math.min(255, Math.round(pg * invA));
++            out[o + 2] = Math.min(255, Math.round(pb * invA));
++            out[o + 3] = Math.min(255, Math.round(a));
++          }
++        }
++      }
++    }
++
++    g.putImageData(outImg, 0, 0);
++    ctx.save();
++    ctx.setTransform(1, 0, 0, 1, 0, 0);
++    ctx.drawImage(this.meshCanvas as unknown as CanvasImageSource, 0, 0, bw, bh, bx0, by0, bw, bh);
++    ctx.restore();
++    return true;
++  }
++
+   private drawItem(it: DrawItem, wireframe: boolean, zoom: number) {
+     const { ctx } = this;
+     ctx.globalCompositeOperation = BLEND[it.blend] ?? "source-over";
+@@ -274,7 +505,8 @@ export class CanvasRenderer {
+       ctx.globalAlpha = it.color[3];
+       const iw = tex.width;
+       const ih = tex.height;
+-      for (let t = 0; t < idx.length; t += 3) {
++      const drawnSeamless = img ? this.drawTexturedMeshSeamless(img, it, iw, ih, tintedImg) : false;
++      for (let t = 0; !drawnSeamless && t < idx.length; t += 3) {
+         const i0 = idx[t] * 2;
+         const i1 = idx[t + 1] * 2;
+         const i2 = idx[t + 2] * 2;
