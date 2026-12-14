@@ -4,6 +4,65 @@ Ezy-Rig v2 คือสตูดิโอแอนิเมชัน 2D แบ�
 
 > **English Summary:** Ezy-Rig v2 is a localhost-first Thai-primary 2D animation studio orchestrator unifying **UXCentury/open-bone** (2D skeletal rigging, Weighted Mesh, IK, Physics, State Machine, 155-tool MCP server), **aldegad/sprite-gen** (AI spritesheet pipeline with `pixel_unfake` & `Decontam`), and **`agy` CLI** multi-turn orchestration.
 
+---
+
+## Character Showcase Gallery (24 FPS Live Preview)
+
+All 4 characters below were rigged, weighted, animated at **24 FPS**, and visually verified end-to-end in Ezy-Rig v2 + OpenBone using our battle-tested **[2D Rigging & Animation Playbook](docs/2d-rigging-playbook.md)** (Zero-Drift Leg IK `0.0px`, Weighted-Mesh Physics Constraints, Zero-Jitter Eye Blinking, 2.5D Contra-Rotation Twist, and Godot 4 `.obone` / `.obonb` / `.tres` / `.tscn` export).
+
+### 1. Chibi Fluffy Mouse *(Flagship v9)*
+
+| Run (24 FPS) | Idle (24 FPS) |
+| :---: | :---: |
+| <img src="showcase/chibi-fluffy-mouse/run_24fps.gif" width="260" alt="Chibi Fluffy Mouse Run 24 FPS" /> | <img src="showcase/chibi-fluffy-mouse/idle_24fps.gif" width="260" alt="Chibi Fluffy Mouse Idle 24 FPS" /> |
+
+- **Highlights:** 2.5D Weighted-Mesh Contra-Rotation Twist, Tucked Paws, Symmetric Leg Crossover, Zero-Drift Leg IK (`0.0px`), Zero-Jitter Eye Blinking (`open -> half -> closed -> half -> open`), Physics Tail & Ears.
+- **Rig & Proofs:** [`mouse.obone`](showcase/chibi-fluffy-mouse/mouse.obone) · [`mouse.obonb`](showcase/chibi-fluffy-mouse/mouse.obonb) · [Setup Bones](showcase/chibi-fluffy-mouse/setup_bones.png) · [Crossover Proof](showcase/chibi-fluffy-mouse/crossover_proof.png) · [Blink Closeup](showcase/chibi-fluffy-mouse/blink_closeup.png)
+
+### 2. Fire Rooster Brawler
+
+| Run (24 FPS) | Idle (24 FPS) |
+| :---: | :---: |
+| <img src="showcase/fire-rooster-brawler/run_24fps.gif" width="260" alt="Fire Rooster Brawler Run 24 FPS" /> | <img src="showcase/fire-rooster-brawler/idle_24fps.gif" width="260" alt="Fire Rooster Brawler Idle 24 FPS" /> |
+
+- **Highlights:** Weighted-Mesh Ember Tail & Scarf Physics Constraints, Zero-Jitter Eye-Region Composite Blinking (`0px` diff outside eye box), Zero-Drift Leg IK (`0.0px`), Athletic Airborne Flight Run.
+- **Rig & Proofs:** [`rooster.obone`](showcase/fire-rooster-brawler/rooster.obone) · [`rooster.obonb`](showcase/fire-rooster-brawler/rooster.obonb) · [Setup Bones](showcase/fire-rooster-brawler/setup_bones.png) · [Blink Closeup](showcase/fire-rooster-brawler/blink_closeup.png)
+
+### 3. Werewolf Warrior *(Complete 9-Action 24 FPS Combat Pack)*
+
+| Idle (24 FPS) | Walk (24 FPS) | Run (24 FPS) |
+| :---: | :---: | :---: |
+| <img src="showcase/werewolf-warrior/idle_24fps.gif" width="240" alt="Werewolf Warrior Idle 24 FPS" /> | <img src="showcase/werewolf-warrior/walk_24fps.gif" width="240" alt="Werewolf Warrior Walk 24 FPS" /> | <img src="showcase/werewolf-warrior/run_24fps.gif" width="240" alt="Werewolf Warrior Run 24 FPS" /> |
+
+| Jump (24 FPS) | Slide (24 FPS) | 3-Hit Combo (24 FPS) | Death (24 FPS) |
+| :---: | :---: | :---: | :---: |
+| <img src="showcase/werewolf-warrior/jump_24fps.gif" width="180" alt="Werewolf Warrior Jump 24 FPS" /> | <img src="showcase/werewolf-warrior/slide_24fps.gif" width="180" alt="Werewolf Warrior Slide 24 FPS" /> | <img src="showcase/werewolf-warrior/combo_123_24fps.gif" width="180" alt="Werewolf Warrior 3-Hit Combo 24 FPS" /> | <img src="showcase/werewolf-warrior/death_24fps.gif" width="180" alt="Werewolf Warrior Death 24 FPS" /> |
+
+- **Highlights:** Full 9-Action 24 FPS Combat Pack (`idle`, `walk`, `run`, `jump`, `slide`, `combo_123`, `death` + transitions), OpenBone State Machine, Zero-Drift Leg IK (`0.0px`), Godot 4 `.tres`/`.tscn` export ready.
+- **Rig Files:** [`werewolf.obone`](showcase/werewolf-warrior/werewolf.obone) · [`werewolf.obonb`](showcase/werewolf-warrior/werewolf.obonb)
+
+### 4. Ghibli Knight
+
+| Run (24 FPS) | Attack Slash |
+| :---: | :---: |
+| <img src="showcase/ghibli-knight/run_24fps.gif" width="260" alt="Ghibli Knight Run 24 FPS" /> | <img src="showcase/ghibli-knight/attack.gif" width="260" alt="Ghibli Knight Attack Slash" /> |
+
+- **Highlights:** Weighted-Mesh Crimson Cape Physics (`trace_mesh` + `auto_weights` + `smooth_weights`), 2-Bone Leg IK, Dynamic Sword Attack Slash, Godot 4 export ready.
+- **Rig Files:** [`ghibli_knight.obone`](showcase/ghibli-knight/ghibli_knight.obone) · [`ghibli_knight.obonb`](showcase/ghibli-knight/ghibli_knight.obonb)
+
+---
+
+## 2D Rigging & Animation Playbook
+
+Read our production-tested **[`docs/2d-rigging-playbook.md`](docs/2d-rigging-playbook.md)** covering:
+- Reference-locked modular art generation & `0.000%` magenta-halo `decontam`
+- True side-3/4 facing angles, concentric knee/elbow engineering, and near/far depth shading
+- Zero-Drift Gait IK (`max_foot_drift_px = 0.0`, `ik_clamps = 0`) at silky 24 FPS
+- Zero-Jitter Eye-Region Composite Blinking & 2.5D Weighted-Mesh Contra-Rotation Twist
+- Automated visual self-audit checklist before every export
+
+---
+
 ## เริ่มต้นใช้งานอย่างรวดเร็ว (Quickstart)
 
 ### 1. ติดตั้งเอนจินและ Dependencies (ครั้งแรก)
@@ -30,6 +89,8 @@ Ezy-Rig v2 คือสตูดิโอแอนิเมชัน 2D แบ�
   - **สไปรต์ชีต (sprite-gen):** ควบคุม `prepare` (`pixel_unfake`) → `gen-set` (`--provider antigravity`) → `extract` (`Decontam`) → `compose-atlas` → Curation Webview → ส่งออก Godot 4 `.tres`/`.tscn` ZIP
   - **ริก 2D โปร (OpenBone):** ฝัง OpenBone Web Editor คู่กับ MCP Power Panel (`new_project`, `import_image`/`process_image`, `auto_rig` + `Weighted Mesh` + `IK` + `Physics`, `render_frame`/`render_gif`, ส่งออก Godot 4 `.tres`/`.tscn` หรือ `.obone`/`.obonb`)
 - **`backend/`** — FastAPI + `uv` จัดการ workspace (`workspace_data/`), SSE bridges (`sprite-gen`, `agy`), และ stdio JSON-RPC 2.0 client สำหรับ OpenBone MCP
+- **`showcase/`** — แกลเลอรีตัวละคร 24 FPS พร้อมไฟล์ริก `.obone`/`.obonb` และภาพพิสูจน์คุณภาพสำหรับทั้ง 4 ตัวละคร
+- **`docs/2d-rigging-playbook.md`** — คู่มือและเช็กลิสต์มาตรฐานการริกและทำแอนิเมชัน 2D ระดับโปร
 - **`engines/open-bone/`** — Gitignored, ติดตั้งอัตโนมัติผ่าน `./scripts/setup.sh`
 
 ## การทดสอบ (Testing)
