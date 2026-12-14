@@ -8,7 +8,7 @@ Ezy-Rig v2 คือสตูดิโอแอนิเมชัน 2D แบ�
 
 ## Character Showcase Gallery (24 FPS Live Preview)
 
-All 4 characters below were rigged, weighted, animated at **24 FPS**, and visually verified end-to-end in Ezy-Rig v2 + OpenBone using our battle-tested **[2D Rigging & Animation Playbook](docs/2d-rigging-playbook.md)** (Zero-Drift Leg IK `0.0px`, Weighted-Mesh Physics Constraints, Zero-Jitter Eye Blinking, 2.5D Contra-Rotation Twist, and Godot 4 `.obone` / `.obonb` / `.tres` / `.tscn` export).
+All 3 characters below were rigged, weighted, animated at **24 FPS**, and visually verified end-to-end in Ezy-Rig v2 + OpenBone using our battle-tested **[2D Rigging & Animation Playbook](docs/2d-rigging-playbook.md)** (Zero-Drift Leg IK `0.0px`, Weighted-Mesh Physics Constraints, Zero-Jitter Eye Blinking, 2.5D Contra-Rotation Twist, and Godot 4 `.obone` / `.obonb` / `.tres` / `.tscn` export).
 
 ### 1. Chibi Fluffy Mouse *(Flagship v9)*
 
@@ -40,15 +40,6 @@ All 4 characters below were rigged, weighted, animated at **24 FPS**, and visual
 
 - **Highlights:** Full 9-Action 24 FPS Combat Pack (`idle`, `walk`, `run`, `jump`, `slide`, `combo_123`, `death` + transitions), OpenBone State Machine, Zero-Drift Leg IK (`0.0px`), Godot 4 `.tres`/`.tscn` export ready.
 - **Rig Files:** [`werewolf.obone`](showcase/werewolf-warrior/werewolf.obone) · [`werewolf.obonb`](showcase/werewolf-warrior/werewolf.obonb)
-
-### 4. Ghibli Knight
-
-| Run (24 FPS) | Attack Slash |
-| :---: | :---: |
-| <img src="showcase/ghibli-knight/run_24fps.gif" width="260" alt="Ghibli Knight Run 24 FPS" /> | <img src="showcase/ghibli-knight/attack.gif" width="260" alt="Ghibli Knight Attack Slash" /> |
-
-- **Highlights:** Weighted-Mesh Crimson Cape Physics (`trace_mesh` + `auto_weights` + `smooth_weights`), 2-Bone Leg IK, Dynamic Sword Attack Slash, Godot 4 export ready.
-- **Rig Files:** [`ghibli_knight.obone`](showcase/ghibli-knight/ghibli_knight.obone) · [`ghibli_knight.obonb`](showcase/ghibli-knight/ghibli_knight.obonb)
 
 ---
 
@@ -89,7 +80,7 @@ Read our production-tested **[`docs/2d-rigging-playbook.md`](docs/2d-rigging-pla
   - **สไปรต์ชีต (sprite-gen):** ควบคุม `prepare` (`pixel_unfake`) → `gen-set` (`--provider antigravity`) → `extract` (`Decontam`) → `compose-atlas` → Curation Webview → ส่งออก Godot 4 `.tres`/`.tscn` ZIP
   - **ริก 2D โปร (OpenBone):** ฝัง OpenBone Web Editor คู่กับ MCP Power Panel (`new_project`, `import_image`/`process_image`, `auto_rig` + `Weighted Mesh` + `IK` + `Physics`, `render_frame`/`render_gif`, ส่งออก Godot 4 `.tres`/`.tscn` หรือ `.obone`/`.obonb`)
 - **`backend/`** — FastAPI + `uv` จัดการ workspace (`workspace_data/`), SSE bridges (`sprite-gen`, `agy`), และ stdio JSON-RPC 2.0 client สำหรับ OpenBone MCP
-- **`showcase/`** — แกลเลอรีตัวละคร 24 FPS พร้อมไฟล์ริก `.obone`/`.obonb` และภาพพิสูจน์คุณภาพสำหรับทั้ง 4 ตัวละคร
+- **`showcase/`** — แกลเลอรีตัวละคร 24 FPS พร้อมไฟล์ริก `.obone`/`.obonb` และภาพพิสูจน์คุณภาพสำหรับทั้ง 3 ตัวละคร
 - **`docs/2d-rigging-playbook.md`** — คู่มือและเช็กลิสต์มาตรฐานการริกและทำแอนิเมชัน 2D ระดับโปร
 - **`engines/open-bone/`** — Gitignored, ติดตั้งอัตโนมัติผ่าน `./scripts/setup.sh`
 
